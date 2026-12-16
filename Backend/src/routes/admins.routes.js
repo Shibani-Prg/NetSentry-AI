@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const {
@@ -9,14 +8,15 @@ const {
   deleteAdminAccount,
 } = require("../controllers/admins.controller");
 
+const requireSuperAdmin = require("../middleware/requireSuperAdmin");
 const { createAdminSchema } = require("../validators/admins.schema");
 
 const router = express.Router();
 
-// List all admin accounts
+// List all admin accounts (Admin + Super Admin)
 router.get("/", getAdmins);
 
-// Create a new admin account
+// Create a new normal admin account (Admin + Super Admin)
 router.post("/", (req, res, next) => {
   const validation = createAdminSchema.safeParse(req.body);
 
@@ -35,13 +35,13 @@ router.post("/", (req, res, next) => {
   next();
 }, createAdminAccount);
 
-// Promote Admin to Super Admin
-router.patch("/:id/promote", promoteAdminAccount);
+// Promote Admin to Super Admin (Super Admin ONLY)
+router.patch("/:id/promote", requireSuperAdmin, promoteAdminAccount);
 
-// Demote Super Admin to Admin
-router.patch("/:id/demote", demoteAdminAccount);
+// Demote Super Admin to Admin (Super Admin ONLY)
+router.patch("/:id/demote", requireSuperAdmin, demoteAdminAccount);
 
-// Delete an admin account
+// Delete an admin account (Admin can delete normal Admins; Super Admin can delete both)
 router.delete("/:id", deleteAdminAccount);
 
 module.exports = router;

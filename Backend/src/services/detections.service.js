@@ -1,4 +1,3 @@
-
 const pool = require("../db");
 const { getDetectionConfig } = require("./detectionConfig.service");
 
@@ -14,18 +13,15 @@ async function getFailedLoginDetections(userId) {
       MIN(se.created_at) AS first_seen,
       MAX(se.created_at) AS last_seen
     FROM security_events se
-    INNER JOIN event_sources es ON es.id = se.source_id
-    WHERE es.user_id = $1
-      AND se.event_type = 'FAILED_LOGIN'
+    WHERE UPPER(se.event_type) = 'FAILED_LOGIN'
       AND se.source_ip IS NOT NULL
-      AND se.created_at >= NOW() - ($2 * INTERVAL '1 minute')
+      AND se.created_at >= NOW() - ($1 * INTERVAL '1 minute')
     GROUP BY se.source_ip
-    HAVING COUNT(*) >= $3
+    HAVING COUNT(*) >= $2
     ORDER BY failed_attempts DESC
   `;
 
   const result = await pool.query(query, [
-    userId,
     config.detectionWindow,
     config.failedLoginThreshold,
   ]);

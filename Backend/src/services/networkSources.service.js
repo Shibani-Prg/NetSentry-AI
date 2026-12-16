@@ -1,4 +1,3 @@
-
 const pool = require("../db");
 
 async function getNetworkSources(userId) {
@@ -18,7 +17,6 @@ async function getNetworkSources(userId) {
     FROM event_sources es
     LEFT JOIN security_events se
       ON se.source_id = es.id
-    WHERE es.user_id = $1
     GROUP BY
       es.id,
       es.source_name,
@@ -27,7 +25,7 @@ async function getNetworkSources(userId) {
     ORDER BY es.id ASC
   `;
 
-  const result = await pool.query(query, [userId]);
+  const result = await pool.query(query);
   return result.rows;
 }
 

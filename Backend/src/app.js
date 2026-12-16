@@ -15,7 +15,6 @@ const detectionConfigRoutes = require("./routes/detectionConfig.routes");
 const authRoutes = require("./routes/auth.routes");
 const demoRoutes = require("./routes/demo.routes");
 const adminsRoutes = require("./routes/admins.routes");
-const requireSuperAdmin = require("./middleware/requireSuperAdmin");
 
 const app = express();
 
@@ -92,11 +91,10 @@ app.get("/api/health", async (req, res) => {
 // Public authentication routes
 app.use("/api/auth", authRoutes);
 
-// Super Admin protected routes
+// Admin & Super Admin management routes (granular checks enforced per action)
 app.use(
   "/api/admins",
   authenticateToken,
-  requireSuperAdmin,
   adminsRoutes
 );
 

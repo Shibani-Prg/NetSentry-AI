@@ -1,4 +1,3 @@
-
 const pool = require("../db");
 
 async function getSecurityReport(userId, { range = "7d" } = {}) {
@@ -31,9 +30,7 @@ async function getSecurityReport(userId, { range = "7d" } = {}) {
         WHERE UPPER(se.event_type) = 'FAILED_LOGIN'
       )::int AS failed_logins
     FROM security_events se
-    INNER JOIN event_sources es ON es.id = se.source_id
-    WHERE es.user_id = $1
-      AND se.created_at >= NOW() - $2::interval
+    WHERE se.created_at >= NOW() - $1::interval
   `;
 
   const severityQuery = `
@@ -41,9 +38,7 @@ async function getSecurityReport(userId, { range = "7d" } = {}) {
       UPPER(se.severity) AS severity,
       COUNT(*)::int AS count
     FROM security_events se
-    INNER JOIN event_sources es ON es.id = se.source_id
-    WHERE es.user_id = $1
-      AND se.created_at >= NOW() - $2::interval
+    WHERE se.created_at >= NOW() - $1::interval
     GROUP BY UPPER(se.severity)
     ORDER BY severity
   `;
@@ -52,24 +47,23 @@ async function getSecurityReport(userId, { range = "7d" } = {}) {
     SELECT
       se.id,
       se.source_id,
-      es.source_name,
+      COALESCE(es.source_name, 'System / LAN') AS source_name,
       se.event_type,
       se.severity,
       se.source_ip::text AS source_ip,
       se.details,
       se.created_at
     FROM security_events se
-    INNER JOIN event_sources es ON es.id = se.source_id
-    WHERE es.user_id = $1
-      AND se.created_at >= NOW() - $2::interval
+    LEFT JOIN event_sources es ON es.id = se.source_id
+    WHERE se.created_at >= NOW() - $1::interval
     ORDER BY se.created_at DESC, se.id DESC
   `;
 
   const [summaryResult, severityResult, eventsResult] =
     await Promise.all([
-      pool.query(summaryQuery, [userId, interval]),
-      pool.query(severityQuery, [userId, interval]),
-      pool.query(eventsQuery, [userId, interval]),
+      pool.query(summaryQuery, [interval]),
+      pool.query(severityQuery, [interval]),
+      pool.query(eventsQuery, [interval]),
     ]);
 
   return {

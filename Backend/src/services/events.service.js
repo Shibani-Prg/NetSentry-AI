@@ -1,4 +1,3 @@
-
 const pool = require("../db");
 
 async function getEvents({
@@ -11,8 +10,8 @@ async function getEvents({
   if (!userId) throw new Error("User ID is required");
 
   const offset = (page - 1) * limit;
-  const conditions = ["es.user_id = $1"];
-  const values = [userId];
+  const conditions = [];
+  const values = [];
 
   if (severity) {
     values.push(severity);
@@ -30,12 +29,13 @@ async function getEvents({
     )`);
   }
 
-  const whereClause = `WHERE ${conditions.join(" AND ")}`;
+  const whereClause =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
   const countQuery = `
     SELECT COUNT(*)::int AS total
     FROM security_events se
-    INNER JOIN event_sources es ON es.id = se.source_id
+    LEFT JOIN event_sources es ON es.id = se.source_id
     ${whereClause}
   `;
 
@@ -48,14 +48,14 @@ async function getEvents({
     SELECT
       se.id,
       se.source_id,
-      es.source_name,
+      COALESCE(es.source_name, 'System / LAN') AS source_name,
       se.event_type,
       se.severity,
       se.source_ip,
       se.details,
       se.created_at
     FROM security_events se
-    INNER JOIN event_sources es ON es.id = se.source_id
+    LEFT JOIN event_sources es ON es.id = se.source_id
     ${whereClause}
     ORDER BY se.created_at DESC, se.id DESC
     LIMIT $${dataValues.length - 1}
@@ -87,9 +87,9 @@ async function createEvent({
     INSERT INTO security_events
       (source_id, event_type, severity, source_ip, details)
     SELECT
-      es.id, $3, $4, $5, $6
+      es.id, $2, $3, $4, $5
     FROM event_sources es
-    WHERE es.id = $1 AND es.user_id = $2
+    WHERE es.id = $1
     RETURNING
       id, source_id, event_type, severity,
       source_ip, details, created_at
@@ -97,7 +97,6 @@ async function createEvent({
 
   const result = await pool.query(query, [
     source_id,
-    userId,
     event_type,
     severity,
     source_ip ?? null,
@@ -105,8 +104,8 @@ async function createEvent({
   ]);
 
   if (!result.rows.length) {
-    const error = new Error("Event source not found or access denied");
-    error.statusCode = 403;
+    const error = new Error("Event source not found");
+    error.statusCode = 404;
     throw error;
   }
 
