@@ -3,6 +3,8 @@ import {
   getDetectionConfig,
   updateDetectionConfig,
 } from "../services/detectionConfigApi";
+import useAuth from "./useAuth";
+
 export const DEFAULT_SETTINGS = {
   criticalAlerts: true,
   highAlerts: true,
@@ -28,60 +30,68 @@ function readSettings() {
 }
 
 export default function useSettings() {
+  const { isGuest } = useAuth();
   const [settings, setSettings] = useState(readSettings);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-  let active = true;
+    if (isGuest) return;
 
-  async function loadDetectionSettings() {
-    try {
-      const config = await getDetectionConfig();
+    let active = true;
 
-      if (!active) return;
+    async function loadDetectionSettings() {
+      try {
+        const config = await getDetectionConfig();
 
-      setSettings((previous) => ({
-        ...previous,
-        failedLoginThreshold: config.failedLoginThreshold,
-        detectionWindow: config.detectionWindow,
-      }));
-    } catch (error) {
-      console.error("Could not load detection settings:", error);
+        if (!active) return;
+
+        setSettings((previous) => ({
+          ...previous,
+          failedLoginThreshold: config.failedLoginThreshold,
+          detectionWindow: config.detectionWindow,
+        }));
+      } catch (error) {
+        console.error("Could not load detection settings:", error);
+      }
     }
-  }
 
-  loadDetectionSettings();
+    loadDetectionSettings();
 
-  return () => {
-    active = false;
-  };
-}, []);
+    return () => {
+      active = false;
+    };
+  }, [isGuest]);
 
   function updateSetting(key, value) {
     setSettings((previous) => ({ ...previous, [key]: value }));
     setSaved(false);
   }
 
-  
-async function saveSettings() {
-  try {
-    // Save detection rules to the backend first.
-    await updateDetectionConfig({
-      failedLoginThreshold: settings.failedLoginThreshold,
-      detectionWindow: settings.detectionWindow,
-    });
+  async function saveSettings() {
+    if (isGuest) {
+      setSaved(false);
+      throw new Error(
+        "Read-only mode: Settings cannot be modified in Guest Sandbox."
+      );
+    }
 
-    // Save the remaining UI preferences locally.
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    try {
+      // Save detection rules to the backend first.
+      await updateDetectionConfig({
+        failedLoginThreshold: settings.failedLoginThreshold,
+        detectionWindow: settings.detectionWindow,
+      });
 
-    setSaved(true);
-    return true;
-  } catch (error) {
-    setSaved(false);
-    throw error;
+      // Save the remaining UI preferences locally.
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+
+      setSaved(true);
+      return true;
+    } catch (error) {
+      setSaved(false);
+      throw error;
+    }
   }
-}
-
 
   function resetSettings() {
     const defaults = { ...DEFAULT_SETTINGS };

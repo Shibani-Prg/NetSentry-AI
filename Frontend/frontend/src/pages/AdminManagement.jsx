@@ -1,5 +1,5 @@
-
 import { useMemo, useState, useContext } from "react";
+import { ShieldCheck } from "lucide-react";
 import AuthContext from "../context/AuthContext";
 
 import AdminHeader from "../components/admin/AdminHeader";
@@ -24,7 +24,35 @@ import {
   filterAdminsByRole,
 } from "../utils/admin/adminHelpers";
 
-export default function AdminManagement() {
+function GuestAdminGuard() {
+  return (
+    <div className="theme-bg theme-text min-h-screen p-6">
+      <div className="theme-surface theme-border mx-auto max-w-2xl rounded-2xl border p-6 sm:p-8">
+        <div className="flex items-start gap-4">
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-amber-500">
+            <ShieldCheck size={24} />
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-amber-500">
+              Restricted in Guest Sandbox
+            </p>
+            <h1 className="theme-text mt-1 text-xl font-semibold">
+              Admin Account Directory Protected
+            </h1>
+            <p className="theme-text-secondary mt-2 text-sm leading-6">
+              Real administrator accounts, role hierarchies, and credential
+              controls are hidden and locked during Guest Sandbox evaluation.
+              Sign in with a verified Super Admin account to manage workspace
+              operators.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminManagementContent() {
   const { user } = useContext(AuthContext);
 
   const { admins, loading, error, refetchAdmins } = useAdmins();
@@ -233,4 +261,14 @@ export default function AdminManagement() {
       />
     </div>
   );
+}
+
+export default function AdminManagement() {
+  const { isGuest } = useContext(AuthContext);
+
+  if (isGuest) {
+    return <GuestAdminGuard />;
+  }
+
+  return <AdminManagementContent />;
 }

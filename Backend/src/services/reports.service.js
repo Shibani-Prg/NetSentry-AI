@@ -1,6 +1,9 @@
+
 const pool = require("../db");
 
-async function getSecurityReport({ range = "7d" } = {}) {
+async function getSecurityReport(userId, { range = "7d" } = {}) {
+  if (!userId) throw new Error("User ID is required");
+
   const rangeMap = {
     "24h": "24 hours",
     "7d": "7 days",
@@ -10,9 +13,7 @@ async function getSecurityReport({ range = "7d" } = {}) {
   const interval = rangeMap[range];
 
   if (!interval) {
-    const error = new Error(
-      "Invalid range. Use 24h, 7d, or 30d."
-    );
+    const error = new Error("Invalid range. Use 24h, 7d, or 30d.");
     error.statusCode = 400;
     throw error;
   }
@@ -30,7 +31,9 @@ async function getSecurityReport({ range = "7d" } = {}) {
         WHERE UPPER(se.event_type) = 'FAILED_LOGIN'
       )::int AS failed_logins
     FROM security_events se
-    WHERE se.created_at >= NOW() - $1::interval
+    INNER JOIN event_sources es ON es.id = se.source_id
+    WHERE es.user_id = $1
+      AND se.created_at >= NOW() - $2::interval
   `;
 
   const severityQuery = `
@@ -38,7 +41,9 @@ async function getSecurityReport({ range = "7d" } = {}) {
       UPPER(se.severity) AS severity,
       COUNT(*)::int AS count
     FROM security_events se
-    WHERE se.created_at >= NOW() - $1::interval
+    INNER JOIN event_sources es ON es.id = se.source_id
+    WHERE es.user_id = $1
+      AND se.created_at >= NOW() - $2::interval
     GROUP BY UPPER(se.severity)
     ORDER BY severity
   `;
@@ -54,16 +59,17 @@ async function getSecurityReport({ range = "7d" } = {}) {
       se.details,
       se.created_at
     FROM security_events se
-    LEFT JOIN event_sources es ON es.id = se.source_id
-    WHERE se.created_at >= NOW() - $1::interval
+    INNER JOIN event_sources es ON es.id = se.source_id
+    WHERE es.user_id = $1
+      AND se.created_at >= NOW() - $2::interval
     ORDER BY se.created_at DESC, se.id DESC
   `;
 
   const [summaryResult, severityResult, eventsResult] =
     await Promise.all([
-      pool.query(summaryQuery, [interval]),
-      pool.query(severityQuery, [interval]),
-      pool.query(eventsQuery, [interval]),
+      pool.query(summaryQuery, [userId, interval]),
+      pool.query(severityQuery, [userId, interval]),
+      pool.query(eventsQuery, [userId, interval]),
     ]);
 
   return {

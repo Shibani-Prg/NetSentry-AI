@@ -1,4 +1,3 @@
-
 const jwt = require("jsonwebtoken");
 const env = require("../config/env");
 const pool = require("../db");
@@ -21,6 +20,18 @@ async function authenticateToken(req, res, next) {
     }
 
     const decoded = jwt.verify(token, env.JWT_SECRET);
+
+    // Sandboxed Guest Session — zero database lookup
+    if (decoded.isGuest || decoded.role === "guest") {
+      req.user = {
+        userId: decoded.userId || "guest-sandbox",
+        name: decoded.name || "Guest Evaluator",
+        email: decoded.email || "guest@netsentry.sandbox",
+        role: "guest",
+        isGuest: true,
+      };
+      return next();
+    }
 
     const result = await pool.query(
       `SELECT id, name, email, role, is_active

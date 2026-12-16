@@ -83,7 +83,7 @@ async function demoteAdminAccount(req, res, next) {
       });
     }
 
-    if (adminId === Number(req.user.id)) {
+    if (adminId === Number(req.user.userId)) {
       return res.status(403).json({
         success: false,
         message: "You cannot demote your own account",
@@ -120,7 +120,7 @@ async function deleteAdminAccount(req, res, next) {
       });
     }
 
-    if (adminId === Number(req.user.id)) {
+    if (adminId === Number(req.user.userId)) {
       return res.status(403).json({
         success: false,
         message: "You cannot delete your own account",

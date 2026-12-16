@@ -1,8 +1,11 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "../services/api";
+import useAuth from "./useAuth";
+import { getGuestSandboxSecurityData } from "../utils/guestSandboxData";
 
 export function useSecurityEvents() {
+  const { isGuest } = useAuth();
+
   const [events, setEvents] = useState([]);
   const [detections, setDetections] = useState([]);
   const [totalEvents, setTotalEvents] = useState(0);
@@ -11,7 +14,14 @@ export function useSecurityEvents() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const guestData = useMemo(
+    () => (isGuest ? getGuestSandboxSecurityData() : null),
+    [isGuest]
+  );
+
   useEffect(() => {
+    if (isGuest) return;
+
     let cancelled = false;
 
     async function fetchSecurityData() {
@@ -70,7 +80,15 @@ export function useSecurityEvents() {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, []);
+  }, [isGuest]);
+
+  if (guestData) {
+    return {
+      ...guestData,
+      loading: false,
+      error: null,
+    };
+  }
 
   return {
     events,

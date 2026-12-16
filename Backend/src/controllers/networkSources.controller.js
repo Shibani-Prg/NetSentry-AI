@@ -3,7 +3,8 @@ const { getNetworkSources } = require("../services/networkSources.service");
 
 async function listNetworkSources(req, res, next) {
   try {
-    const sources = await getNetworkSources();
+    const userId = req.user.userId;
+    const sources = await getNetworkSources(userId);
 
     res.status(200).json({
       success: true,

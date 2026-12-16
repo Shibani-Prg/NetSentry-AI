@@ -1,4 +1,3 @@
-
 export default function AuthInput({
   label,
   name,
@@ -6,6 +5,9 @@ export default function AuthInput({
   value,
   onChange,
   placeholder,
+  autoComplete = "off",
+  readOnly = false,
+  ...rest
 }) {
   return (
     <div className="space-y-2">
@@ -24,7 +26,9 @@ export default function AuthInput({
         onChange={onChange}
         placeholder={placeholder}
         required
-        autoComplete={name === "email" ? "username" : "off"}
+        autoComplete={autoComplete}
+        readOnly={readOnly}
+        {...rest}
         className="theme-surface-secondary theme-text theme-border w-full rounded-lg border px-4 py-3 text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
       />
     </div>

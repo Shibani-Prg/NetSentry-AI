@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -7,7 +6,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import useAuth from "../hooks/useAuth.js";
 import { useSecurityReport } from "../hooks/userSecurityReport.js";
+import { getGuestSandboxReport } from "../utils/guestSandboxData.js";
 
 import ReportHeader from "../components/reports/ReportHeader.jsx";
 import ReportDetails from "../components/reports/ReportDetails.jsx";
@@ -21,14 +22,23 @@ function escapeCsv(value) {
 }
 
 function Reports() {
+  const { isGuest } = useAuth();
   const [range, setRange] = useState("7d");
 
   const { report, loading, error, refresh } =
     useSecurityReport(range);
 
-  const summary = report?.summary ?? {};
-  const events = report?.events ?? [];
-  const severityBreakdown = report?.severityBreakdown ?? [];
+  const activeReport = useMemo(
+    () => (isGuest ? getGuestSandboxReport(range) : report),
+    [isGuest, range, report]
+  );
+
+  const activeLoading = isGuest ? false : loading;
+  const activeError = isGuest ? "" : error;
+
+  const summary = activeReport?.summary ?? {};
+  const events = activeReport?.events ?? [];
+  const severityBreakdown = activeReport?.severityBreakdown ?? [];
   const totalEvents = Number(summary.total_events ?? 0);
 
   // Summary statistics
@@ -61,7 +71,7 @@ function Reports() {
 
   // CSV Export
   function downloadCsv() {
-    if (!report) return;
+    if (!activeReport) return;
 
     const headers = [
       "Event ID",
@@ -106,11 +116,10 @@ function Reports() {
 
   return (
     <section className="min-w-0 space-y-5 sm:space-y-6">
-
       {/* Header */}
       <ReportHeader
-        loading={loading}
-        reportAvailable={!!report}
+        loading={activeLoading}
+        reportAvailable={!!activeReport}
         onDownload={downloadCsv}
       />
 
@@ -118,19 +127,19 @@ function Reports() {
       <ReportFilters
         range={range}
         onRangeChange={setRange}
-        onRefresh={refresh}
-        loading={loading}
+        onRefresh={isGuest ? () => {} : refresh}
+        loading={activeLoading}
       />
 
       {/* Error */}
-      {error && (
+      {activeError && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 sm:p-4">
           <p className="font-medium text-red-400">
             Unable to load security report
           </p>
 
           <p className="mt-1 break-words text-sm text-slate-400">
-            {error}
+            {activeError}
           </p>
 
           <button
@@ -144,7 +153,7 @@ function Reports() {
       )}
 
       {/* Initial Loading */}
-      {loading && !report && (
+      {activeLoading && !activeReport && (
         <div className="rounded-xl border border-white/[0.08] bg-[#10151e] p-8 text-center sm:p-10">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent" />
 
@@ -155,7 +164,7 @@ function Reports() {
       )}
 
       {/* Report Content */}
-      {!error && report && (
+      {!activeError && activeReport && (
         <>
           {/* Statistics */}
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
@@ -169,7 +178,6 @@ function Reports() {
 
           {/* Severity and Details */}
           <div className="grid min-w-0 gap-4 xl:grid-cols-2 sm:gap-5">
-
             <SeverityBreakdown
               items={severityBreakdown}
               total={totalEvents}
@@ -178,16 +186,14 @@ function Reports() {
             <ReportDetails
               range={range}
               events={events}
-              generatedAt={report.generatedAt}
+              generatedAt={activeReport.generatedAt}
             />
-
           </div>
 
           {/* Events Table */}
           <ReportEventsTable events={events} />
         </>
       )}
-
     </section>
   );
 }

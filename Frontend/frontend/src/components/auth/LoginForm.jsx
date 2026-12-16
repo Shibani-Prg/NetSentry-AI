@@ -1,7 +1,6 @@
-
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ShieldCheck, Loader2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ShieldCheck, Loader2, Eye } from "lucide-react";
 
 import AuthInput from "./AuthInput";
 import PasswordInput from "./PasswordInput";
@@ -44,7 +43,7 @@ export default function LoginForm() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Unable to login. Please try again."
+          "Unable to login. Please try again."
       );
     } finally {
       setSubmitting(false);
@@ -52,7 +51,10 @@ export default function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-5"
+    >
       <AuthInput
         label="Admin Email"
         name="email"
@@ -90,6 +92,19 @@ export default function LoginForm() {
           </>
         )}
       </button>
+
+      <div className="border-t border-slate-800 pt-4 text-center">
+        <p className="mb-2 text-xs text-slate-400">
+          Evaluating NetSentry without admin credentials?
+        </p>
+        <Link
+          to="/guest-login"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900/80 px-4 py-2.5 text-sm font-medium text-cyan-400 transition hover:border-cyan-500/50 hover:bg-slate-800"
+        >
+          <Eye size={16} />
+          Open Guest Sandbox Login
+        </Link>
+      </div>
     </form>
   );
 }

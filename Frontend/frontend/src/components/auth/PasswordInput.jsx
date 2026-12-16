@@ -1,10 +1,12 @@
-
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 export default function PasswordInput({
   value,
   onChange,
+  autoComplete = "new-password",
+  readOnly = false,
+  ...rest
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -25,8 +27,10 @@ export default function PasswordInput({
           value={value}
           onChange={onChange}
           placeholder="Enter your password"
-          autoComplete="current-password"
+          autoComplete={autoComplete}
+          readOnly={readOnly}
           required
+          {...rest}
           className="theme-surface-secondary theme-text theme-border w-full rounded-lg border px-4 py-3 pr-12 text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
         />
 

@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ShieldAlert,
   RefreshCw,
@@ -7,6 +6,8 @@ import {
   Activity,
 } from "lucide-react";
 import api from "../services/api";
+import useAuth from "../hooks/useAuth";
+import { getGuestSandboxSecurityData } from "../utils/guestSandboxData";
 
 async function getDetections() {
   const response = await api.get("/api/detections/failed-logins");
@@ -19,12 +20,25 @@ async function getDetections() {
 }
 
 function Detections() {
+  const { isGuest } = useAuth();
+
   const [detections, setDetections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
+  const guestDetections = useMemo(() => {
+    if (!isGuest) return null;
+    return getGuestSandboxSecurityData().detections.map((item) => ({
+      ...item,
+      first_seen: item.first_seen || item.detected_at,
+      last_seen: item.last_seen || item.last_attempt,
+    }));
+  }, [isGuest]);
+
   async function fetchDetections(isRefresh = false) {
+    if (isGuest) return;
+
     if (isRefresh) {
       setRefreshing(true);
     }
@@ -47,6 +61,8 @@ function Detections() {
   }
 
   useEffect(() => {
+    if (isGuest) return;
+
     let ignore = false;
 
     async function loadDetections() {
@@ -76,11 +92,15 @@ function Detections() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [isGuest]);
+
+  const activeDetections = guestDetections ?? detections;
+  const activeLoading = isGuest ? false : loading;
+  const activeRefreshing = isGuest ? false : refreshing;
+  const activeError = isGuest ? "" : error;
 
   return (
     <section className="min-w-0 space-y-5 sm:space-y-6">
-
       {/* Page Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-3">
@@ -102,14 +122,14 @@ function Detections() {
         <button
           type="button"
           onClick={() => fetchDetections(true)}
-          disabled={loading || refreshing}
+          disabled={activeLoading || activeRefreshing}
           className="theme-border theme-text-secondary inline-flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white/5 sm:w-auto"
         >
           <RefreshCw
             size={16}
-            className={refreshing ? "animate-spin" : ""}
+            className={activeRefreshing ? "animate-spin" : ""}
           />
-          {refreshing ? "Refreshing..." : "Refresh"}
+          {activeRefreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
@@ -127,7 +147,7 @@ function Detections() {
             </p>
 
             <p className="theme-text mt-2 text-2xl font-semibold sm:text-3xl">
-              {loading ? "—" : detections.length}
+              {activeLoading ? "—" : activeDetections.length}
             </p>
 
             <p className="theme-text-secondary mt-2 text-xs">
@@ -153,14 +173,14 @@ function Detections() {
           </p>
         </div>
 
-        {loading ? (
+        {activeLoading ? (
           <div className="theme-text-secondary p-8 text-center text-sm">
             Loading detection results...
           </div>
-        ) : error ? (
+        ) : activeError ? (
           <div className="p-5 sm:p-6">
             <p className="break-words text-sm text-rose-600 dark:text-rose-400">
-              {error}
+              {activeError}
             </p>
 
             <button
@@ -171,7 +191,7 @@ function Detections() {
               Try again
             </button>
           </div>
-        ) : detections.length === 0 ? (
+        ) : activeDetections.length === 0 ? (
           <div className="px-4 py-10 text-center sm:px-6">
             <ShieldAlert
               size={34}
@@ -211,7 +231,7 @@ function Detections() {
               </thead>
 
               <tbody>
-                {detections.map((detection) => (
+                {activeDetections.map((detection) => (
                   <tr
                     key={detection.source_ip}
                     className="theme-border theme-text border-b transition last:border-0 hover:bg-slate-50 dark:hover:bg-white/[0.03]"

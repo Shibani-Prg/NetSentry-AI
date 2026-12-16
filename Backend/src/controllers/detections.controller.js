@@ -6,9 +6,11 @@ const {
 
 async function getFailedLoginDetections(req, res, next) {
   try {
+    const userId = req.user.userId;
+
     const [detections, config] = await Promise.all([
-      detectionsService.getFailedLoginDetections(),
-      getDetectionConfig(),
+      detectionsService.getFailedLoginDetections(userId),
+      getDetectionConfig(userId),
     ]);
 
     res.status(200).json({

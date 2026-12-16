@@ -1,15 +1,25 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../services/api";
+import useAuth from "./useAuth";
+import { getGuestSandboxSources } from "../utils/guestSandboxData";
 
 function useNetworkSources() {
+  const { isGuest } = useAuth();
+
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
+  const guestSources = useMemo(
+    () => (isGuest ? getGuestSandboxSources() : null),
+    [isGuest]
+  );
+
   // Manual refresh
   const fetchSources = useCallback(async () => {
+    if (isGuest) return;
+
     setRefreshing(true);
     setError("");
 
@@ -30,10 +40,12 @@ function useNetworkSources() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [isGuest]);
 
-  // Initial API fetch
+  // Initial API fetch (Admin only)
   useEffect(() => {
+    if (isGuest) return;
+
     let cancelled = false;
 
     async function loadSources() {
@@ -67,23 +79,25 @@ function useNetworkSources() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isGuest]);
 
-  const totalEvents = sources.reduce(
+  const activeSources = guestSources ?? sources;
+
+  const totalEvents = activeSources.reduce(
     (sum, source) => sum + Number(source.total_events || 0),
     0
   );
 
-  const criticalEvents = sources.reduce(
+  const criticalEvents = activeSources.reduce(
     (sum, source) => sum + Number(source.critical_events || 0),
     0
   );
 
   return {
-    sources,
-    loading,
-    refreshing,
-    error,
+    sources: activeSources,
+    loading: isGuest ? false : loading,
+    refreshing: isGuest ? false : refreshing,
+    error: isGuest ? "" : error,
     totalEvents,
     criticalEvents,
     refreshSources: fetchSources,

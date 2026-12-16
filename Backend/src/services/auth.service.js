@@ -1,17 +1,31 @@
+
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const pool = require("../db");
 const env = require("../config/env");
 
-async function loginAdmin(email, password) {
-  // Find admin by email
+function generateToken(user) {
+  if (!env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+
+  return jwt.sign(
+    { userId: user.id, role: user.role },
+    env.JWT_SECRET,
+    { expiresIn: env.JWT_EXPIRES_IN }
+  );
+}
+
+async function loginUser(email, password) {
+  const normalizedEmail = email.trim().toLowerCase();
+
   const result = await pool.query(
     `SELECT id, name, email, password_hash, role, is_active
      FROM public.users
-     WHERE email = LOWER($1)
+     WHERE LOWER(email) = $1
      LIMIT 1`,
-    [email]
+    [normalizedEmail]
   );
 
   const user = result.rows[0];
@@ -22,7 +36,6 @@ async function loginAdmin(email, password) {
     });
   }
 
-  // Verify password
   const isPasswordValid = await bcrypt.compare(
     password,
     user.password_hash
@@ -34,24 +47,8 @@ async function loginAdmin(email, password) {
     });
   }
 
-  if (!env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is not configured");
-  }
-
-  // Generate JWT
-  const token = jwt.sign(
-    {
-      userId: user.id,
-      role: user.role,
-    },
-    env.JWT_SECRET,
-    {
-      expiresIn: env.JWT_EXPIRES_IN,
-    }
-  );
-
   return {
-    token,
+    token: generateToken(user),
     user: {
       id: user.id,
       name: user.name,
@@ -61,38 +58,64 @@ async function loginAdmin(email, password) {
   };
 }
 
+async function createAccount({ name, email, password }, role) {
+  const client = await pool.connect();
 
-async function registerAdmin({ name, email, password }) {
-  const normalizedEmail = email.toLowerCase().trim();
+  try {
+    await client.query("BEGIN");
 
-  // Check duplicate email
-  const existingUser = await pool.query(
-    `SELECT id FROM public.users
-     WHERE LOWER(email) = $1
-     LIMIT 1`,
-    [normalizedEmail]
-  );
+    const normalizedEmail = email.trim().toLowerCase();
+    const passwordHash = await bcrypt.hash(password, 12);
 
-  if (existingUser.rows.length > 0) {
-    throw Object.assign(new Error("Email already registered"), {
-      statusCode: 409,
-    });
+    const result = await client.query(
+      `INSERT INTO public.users
+        (name, email, password_hash, role, is_active)
+       VALUES ($1, $2, $3, $4, TRUE)
+       RETURNING id, name, email, role, is_active, created_at`,
+      [name.trim(), normalizedEmail, passwordHash, role]
+    );
+
+    const newUser = result.rows[0];
+
+    // Create an independent default detection configuration.
+    await client.query(
+      `INSERT INTO public.detection_config
+        (user_id, failed_login_threshold, detection_window_minutes)
+       VALUES ($1, 4, 5)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [newUser.id]
+    );
+
+    await client.query("COMMIT");
+
+    return newUser;
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    if (error.code === "23505") {
+      throw Object.assign(
+        new Error("Email is already registered"),
+        { statusCode: 409 }
+      );
+    }
+
+    throw error;
+  } finally {
+    client.release();
   }
-
-  // Hash password
-  const passwordHash = await bcrypt.hash(password, 12);
-
-  // Create admin
-  const result = await pool.query(
-    `INSERT INTO public.users
-      (name, email, password_hash, role, is_active)
-     VALUES ($1, $2, $3, 'admin', TRUE)
-     RETURNING id, name, email, role, is_active, created_at`,
-    [name.trim(), normalizedEmail, passwordHash]
-  );
-
-  return result.rows[0];
 }
 
+async function registerUser({ name, email, password }) {
+  return createAccount({ name, email, password }, "user");
+}
 
-module.exports = { loginAdmin,  registerAdmin };
+async function registerAdmin({ name, email, password }) {
+  return createAccount({ name, email, password }, "admin");
+}
+
+module.exports = {
+  loginUser,
+  loginAdmin: loginUser,
+  registerUser,
+  registerAdmin,
+};

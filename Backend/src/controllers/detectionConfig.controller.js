@@ -6,7 +6,8 @@ const {
 
 async function getConfig(req, res, next) {
   try {
-    const config = await getDetectionConfig();
+    const userId = req.user.userId;
+    const config = await getDetectionConfig(userId);
 
     res.json({
       success: true,
@@ -19,7 +20,8 @@ async function getConfig(req, res, next) {
 
 async function updateConfig(req, res, next) {
   try {
-    const config = await updateDetectionConfig(req.body);
+    const userId = req.user.userId;
+    const config = await updateDetectionConfig(userId, req.body);
 
     res.json({
       success: true,

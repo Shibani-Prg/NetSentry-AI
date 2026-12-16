@@ -1,7 +1,9 @@
 
 const pool = require("../db");
 
-async function getNetworkSources() {
+async function getNetworkSources(userId) {
+  if (!userId) throw new Error("User ID is required");
+
   const query = `
     SELECT
       es.id,
@@ -16,6 +18,7 @@ async function getNetworkSources() {
     FROM event_sources es
     LEFT JOIN security_events se
       ON se.source_id = es.id
+    WHERE es.user_id = $1
     GROUP BY
       es.id,
       es.source_name,
@@ -24,7 +27,7 @@ async function getNetworkSources() {
     ORDER BY es.id ASC
   `;
 
-  const result = await pool.query(query);
+  const result = await pool.query(query, [userId]);
   return result.rows;
 }
 

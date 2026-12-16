@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Navigate,
@@ -12,6 +11,7 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import PublicRoute from "./routes/PublicRoute";
 
 import Login from "./pages/Login";
+import GuestLogin from "./pages/GuestLogin";
 import DashboardLayout from "./components/layout/DashboardLayout.jsx";
 
 import Overview from "./pages/Overview";
@@ -50,11 +50,15 @@ function App() {
             />
           </Route>
 
-          {/* Public Login Route */}
+          {/* Public Auth Routes */}
           <Route element={<PublicRoute />}>
             <Route
               path="/login"
               element={<Login />}
+            />
+            <Route
+              path="/guest-login"
+              element={<GuestLogin />}
             />
           </Route>
 

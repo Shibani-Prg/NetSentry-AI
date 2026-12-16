@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Activity,
@@ -9,11 +8,14 @@ import {
 } from "lucide-react";
 
 import api from "../services/api";
+import useAuth from "../hooks/useAuth";
+import { getGuestSandboxSecurityData } from "../utils/guestSandboxData";
 import EventsTable from "../components/events/EventsTable";
 
 const PAGE_SIZE = 10;
 
 function SecurityEvents() {
+  const { isGuest } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Read search query directly from URL.
@@ -27,8 +29,35 @@ function SecurityEvents() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState("");
 
-  // Fetch events from backend.
+  // Client-side filtered sandbox events for Guest mode
+  const guestFiltered = useMemo(() => {
+    if (!isGuest) return null;
+
+    const allEvents = getGuestSandboxSecurityData().events;
+    const term = search.trim().toLowerCase();
+
+    const filtered = allEvents.filter((item) => {
+      const matchesSeverity =
+        !severity || String(item.severity).toUpperCase() === severity;
+      const matchesSearch =
+        !term ||
+        String(item.source_ip || "").toLowerCase().includes(term) ||
+        String(item.event_type || "").toLowerCase().includes(term) ||
+        String(item.source_name || "").toLowerCase().includes(term);
+      return matchesSeverity && matchesSearch;
+    });
+
+    const start = (page - 1) * PAGE_SIZE;
+    return {
+      events: filtered.slice(start, start + PAGE_SIZE),
+      total: filtered.length,
+    };
+  }, [isGuest, page, severity, search]);
+
+  // Fetch events from backend (Admin only).
   useEffect(() => {
+    if (isGuest) return;
+
     let cancelled = false;
 
     async function fetchEvents() {
@@ -78,11 +107,16 @@ function SecurityEvents() {
     return () => {
       cancelled = true;
     };
-  }, [page, severity, search, refreshKey]);
+  }, [isGuest, page, severity, search, refreshKey]);
+
+  const activeEvents = guestFiltered ? guestFiltered.events : events;
+  const activeTotal = guestFiltered ? guestFiltered.total : total;
+  const activeLoading = isGuest ? false : loading;
+  const activeError = isGuest ? "" : error;
 
   const totalPages = Math.max(
     1,
-    Math.ceil(total / PAGE_SIZE)
+    Math.ceil(activeTotal / PAGE_SIZE)
   );
 
   // Handle severity filter.
@@ -107,7 +141,6 @@ function SecurityEvents() {
 
   return (
     <section className="theme-text space-y-6">
-
       {/* Page Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
@@ -133,12 +166,12 @@ function SecurityEvents() {
         <button
           type="button"
           onClick={() => setRefreshKey((value) => value + 1)}
-          disabled={loading}
+          disabled={activeLoading}
           className="theme-border theme-text-secondary inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm transition hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/5"
         >
           <RefreshCw
             size={15}
-            className={loading ? "animate-spin" : ""}
+            className={activeLoading ? "animate-spin" : ""}
           />
           Refresh
         </button>
@@ -152,7 +185,7 @@ function SecurityEvents() {
           </p>
 
           <p className="theme-text mt-2 text-3xl font-semibold">
-            {total.toLocaleString()}
+            {activeTotal.toLocaleString()}
           </p>
         </div>
 
@@ -162,7 +195,7 @@ function SecurityEvents() {
           </p>
 
           <p className="mt-2 text-3xl font-semibold text-teal-600 dark:text-teal-300">
-            {events.length}
+            {activeEvents.length}
           </p>
         </div>
       </div>
@@ -170,7 +203,6 @@ function SecurityEvents() {
       {/* Search and Severity Filters */}
       <div className="theme-surface theme-border rounded-xl border p-4">
         <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-
           <label className="theme-border theme-surface-secondary flex items-center gap-3 rounded-lg border px-3">
             <Search
               size={17}
@@ -209,7 +241,7 @@ function SecurityEvents() {
       </div>
 
       {/* Events Table / Error */}
-      {error ? (
+      {activeError ? (
         <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-5">
           <div className="flex items-start gap-3">
             <ShieldAlert
@@ -223,7 +255,7 @@ function SecurityEvents() {
               </h2>
 
               <p className="theme-text-secondary mt-1 text-sm">
-                {error}
+                {activeError}
               </p>
 
               <button
@@ -240,8 +272,8 @@ function SecurityEvents() {
         </div>
       ) : (
         <EventsTable
-          events={events}
-          loading={loading}
+          events={activeEvents}
+          loading={activeLoading}
           page={page}
           totalPages={totalPages}
           onPageChange={setPage}
@@ -249,13 +281,12 @@ function SecurityEvents() {
       )}
 
       {/* Pagination Information */}
-      {!error && !loading && total > 0 && (
+      {!activeError && !activeLoading && activeTotal > 0 && (
         <p className="theme-text-secondary text-xs">
           Showing page {page} of {totalPages}. Results are loaded from the
           backend API.
         </p>
       )}
-
     </section>
   );
 }

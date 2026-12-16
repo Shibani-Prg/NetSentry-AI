@@ -1,4 +1,3 @@
-
 import StatCard from "../components/dashboard/StatCard";
 import EventActivityChart from "../components/dashboard/EventActivityChart.jsx";
 import SeverityChart from "../components/dashboard/SeverityChart.jsx";
