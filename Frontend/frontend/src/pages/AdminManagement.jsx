@@ -1,4 +1,4 @@
-import { useMemo, useState, useContext } from "react";
+import { useMemo, useState, useContext, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
 import AuthContext from "../context/AuthContext";
 
@@ -26,7 +26,7 @@ import {
 
 function GuestAdminGuard() {
   return (
-    <div className="theme-bg theme-text min-h-screen p-6">
+    <div className="min-w-0 py-2">
       <div className="theme-surface theme-border mx-auto max-w-2xl rounded-2xl border p-6 sm:p-8">
         <div className="flex items-start gap-4">
           <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-amber-500">
@@ -54,6 +54,10 @@ function GuestAdminGuard() {
 
 function AdminManagementContent() {
   const { user } = useContext(AuthContext);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
 
   const { admins, loading, error, refetchAdmins } = useAdmins();
 
@@ -159,7 +163,7 @@ function AdminManagementContent() {
   };
 
   return (
-    <div className="theme-bg theme-text min-h-screen space-y-6 p-6">
+    <section className="min-w-0 space-y-6">
       <AdminHeader onCreateAdmin={openCreateModal} />
 
       {success && (
@@ -259,12 +263,16 @@ function AdminManagementContent() {
         }
         loading={actionLoading}
       />
-    </div>
+    </section>
   );
 }
 
 export default function AdminManagement() {
   const { isGuest } = useContext(AuthContext);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
 
   if (isGuest) {
     return <GuestAdminGuard />;
